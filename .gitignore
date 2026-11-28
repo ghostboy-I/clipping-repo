@@ -1,0 +1,9 @@
+# Media is large and campaign-owned: keep it out of git
+src/
+clips/
+*.mp4
+*.mkv
+*.webm
+*.mov
+.venv/
+__pycache__/
