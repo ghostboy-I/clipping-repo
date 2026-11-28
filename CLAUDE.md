@@ -38,6 +38,12 @@ uv run python clip.py render src/VIDEO_ID.mp4
 
 Log every post (one row per platform) in the [Clip Tracker](https://docs.google.com/spreadsheets/d/1r7F1tbJgIajOkpUsKpJejZkv80YfgEQiiVReSgHQcts/edit) Google Sheet. Est. payout there is a formula using the fee on its Summary tab. Claude can read it through the Google Drive connector; editing it needs the Google Sheets connector turned on.
 
+## Claude setup for this repo
+
+- `.claude/settings.json` makes sessions here default to Sonnet; switch with `/model` for hard problems.
+- `.claude/skills/` holds the clipping skills, which load only in this repo: `social` (hooks, captions, formats per platform), `video`, `analytics` (the tracking sheet) and `ab-testing` (testing hooks). `ponytail` and `graphify` load everywhere.
+- To save usage: one task per session, name the file you mean, and use `graphify update .` (free) rather than `/graphify` on docs.
+
 ## Code
 
 - `clip.py` is the whole pipeline; `clip.config.json` holds its settings; `suggest_prompt.md` is what Claude is told when picking moments.

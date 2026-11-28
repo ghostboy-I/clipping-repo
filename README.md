@@ -52,6 +52,7 @@ Finished clips land in `clips/`. Watch each one before posting, then log each po
 | `disclosure` | `"Ad"` | Paid-content label burned into the top-left of every clip. Content Rewards makes you responsible for FTC disclosure, so keep it on for campaign clips; "Paid partnership" also works. |
 | `disclosure_seconds` | `0` | How long the label shows; `0` means the whole clip. |
 | `whisper_model` | `"small"` | `medium` for better accuracy, `small.en` for English-only sources. `transcribe` also takes a model as a second argument. |
+| `suggest_model` | `"sonnet"` | Claude model that picks moments. `haiku` costs least, `opus` most. |
 | `words_per_line` | `3` | Caption words shown at once. |
 | `min_clip_seconds`, `max_clip_seconds` | `8`, `90` | Suggested clips outside this range are rejected. |
 

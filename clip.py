@@ -18,6 +18,7 @@ CONFIG = {
     "disclosure": "Ad",          # burned-in paid-content label; "" turns it off (don't, for paid campaigns)
     "disclosure_seconds": 0,     # how long it shows; 0 = the whole clip
     "whisper_model": "small",
+    "suggest_model": "sonnet",   # model for picking moments: haiku is cheapest, opus the most careful
     "words_per_line": 3,
     "min_clip_seconds": 8,       # Shorts, Reels and TikTok all take 8-90s
     "max_clip_seconds": 90,
@@ -78,7 +79,8 @@ def parse_clips(text, duration):
 def suggest(video):
     f = files(video)
     words = json.loads(f["words"].read_text())
-    reply = subprocess.run(["claude", "-p", PROMPT.read_text()], input=f["transcript"].read_text(),
+    reply = subprocess.run(["claude", "-p", "--model", CONFIG["suggest_model"], PROMPT.read_text()],
+                           input=f["transcript"].read_text(),
                            capture_output=True, text=True, check=True).stdout
     clips = parse_clips(reply, words[-1]["end"])
     f["clips"].write_text(json.dumps(clips, indent=2))
