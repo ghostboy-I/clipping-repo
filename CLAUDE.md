@@ -42,6 +42,7 @@ Log every post (one row per platform) in the [Clip Tracker](https://docs.google.
 
 - `.claude/settings.json` makes sessions here default to Sonnet; switch with `/model` for hard problems.
 - `.claude/skills/` holds the clipping skills, which load only in this repo: `social` (hooks, captions, formats per platform), `video`, `analytics` (the tracking sheet) and `ab-testing` (testing hooks). `ponytail` and `graphify` load everywhere.
+- `.claude/agents/` holds two sub-agents: `clip-picker` (suggests clips into `clips.json`, never approves) and `compliance-checker` (read-only check of approved clips against the rules above; run it before `render`).
 - To save usage: one task per session, name the file you mean, and use `graphify update .` (free) rather than `/graphify` on docs.
 
 ## Code
