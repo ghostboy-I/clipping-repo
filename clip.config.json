@@ -1,0 +1,8 @@
+{
+  "disclosure": "Ad",
+  "disclosure_seconds": 0,
+  "whisper_model": "small",
+  "words_per_line": 3,
+  "min_clip_seconds": 8,
+  "max_clip_seconds": 90
+}

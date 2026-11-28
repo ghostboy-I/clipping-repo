@@ -5,6 +5,8 @@
   python clip.py suggest src/talk.mp4             # Claude picks moments -> src/talk.clips.json
   # edit src/talk.clips.json: set "approved": true on the clips you want, adjust times and hooks
   python clip.py render src/talk.mp4              # clips/talk-01.mp4, ... for approved clips
+
+Settings live in clip.config.json; anything left out falls back to the defaults below.
 """
 import json
 import subprocess
@@ -12,8 +14,17 @@ import sys
 from pathlib import Path
 
 W, H = 1080, 1920
-WORDS_PER_LINE = 3
-MIN_LEN, MAX_LEN = 8, 90  # seconds; Shorts, Reels and TikTok all take this range
+CONFIG = {
+    "disclosure": "Ad",          # burned-in paid-content label; "" turns it off (don't, for paid campaigns)
+    "disclosure_seconds": 0,     # how long it shows; 0 = the whole clip
+    "whisper_model": "small",
+    "words_per_line": 3,
+    "min_clip_seconds": 8,       # Shorts, Reels and TikTok all take 8-90s
+    "max_clip_seconds": 90,
+}
+_config_file = Path(__file__).with_name("clip.config.json")
+if _config_file.exists():
+    CONFIG.update(json.loads(_config_file.read_text()))
 PROMPT = Path(__file__).with_name("suggest_prompt.md")
 
 ASS_HEADER = f"""[Script Info]
@@ -26,6 +37,7 @@ WrapStyle: 0
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,DejaVu Sans,86,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,7,0,2,80,80,560,1
 Style: Hook,DejaVu Sans,62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,3,16,0,8,90,90,230,1
+Style: Disc,DejaVu Sans,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,3,10,0,7,60,60,120,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -37,11 +49,11 @@ def files(video):
     return {k: Path(f"{stem}.{k}.{ext}") for k, ext in (("words", "json"), ("transcript", "txt"), ("clips", "json"))}
 
 
-def transcribe(video, model="small"):
+def transcribe(video, model=None):
     from faster_whisper import WhisperModel  # imported here so render works without it installed
 
     f = files(video)
-    segments, _ = WhisperModel(model, compute_type="int8").transcribe(str(video), word_timestamps=True, vad_filter=True)
+    segments, _ = WhisperModel(model or CONFIG["whisper_model"], compute_type="int8").transcribe(str(video), word_timestamps=True, vad_filter=True)
     words, lines = [], []
     for s in segments:
         lines.append(f"[{s.start:7.1f} - {s.end:7.1f}] {s.text.strip()}")
@@ -57,7 +69,8 @@ def parse_clips(text, duration):
     for i, c in enumerate(clips, 1):
         start, end = float(c["start"]), float(c["end"])
         assert 0 <= start < end <= duration + 1, f"clip {i}: {start}-{end} is outside the video (0-{duration:.0f}s)"
-        assert MIN_LEN <= end - start <= MAX_LEN, f"clip {i}: {end - start:.0f}s long, need {MIN_LEN}-{MAX_LEN}s"
+        lo, hi = CONFIG["min_clip_seconds"], CONFIG["max_clip_seconds"]
+        assert lo <= end - start <= hi, f"clip {i}: {end - start:.0f}s long, need {lo}-{hi}s"
         c.update(start=start, end=end, hook=str(c.get("hook", "")), approved=bool(c.get("approved", False)))
     return clips
 
@@ -80,13 +93,18 @@ def ass_text(s):
     return s.replace("{", "(").replace("}", ")").replace("\n", " ")  # braces are ASS override tags
 
 
-def captions(words, start, end, hook):
+def captions(words, start, end, hook, disclosure="", disclosure_seconds=0):
     inside = [w for w in words if w["start"] >= start and w["end"] <= end]
+    length = end - start
     events = []
+    if disclosure:
+        shown = min(disclosure_seconds, length) if disclosure_seconds else length
+        events.append(f"Dialogue: 2,{ass_time(0)},{ass_time(shown)},Disc,,0,0,0,,{ass_text(disclosure)}")
     if hook:
-        events.append(f"Dialogue: 1,{ass_time(0)},{ass_time(end - start)},Hook,,0,0,0,,{ass_text(hook)}")
-    for i in range(0, len(inside), WORDS_PER_LINE):
-        chunk = inside[i:i + WORDS_PER_LINE]
+        events.append(f"Dialogue: 1,{ass_time(0)},{ass_time(length)},Hook,,0,0,0,,{ass_text(hook)}")
+    per_line = CONFIG["words_per_line"]
+    for i in range(0, len(inside), per_line):
+        chunk = inside[i:i + per_line]
         line = ass_text(" ".join(w["text"] for w in chunk).upper())
         events.append(f"Dialogue: 0,{ass_time(chunk[0]['start'] - start)},{ass_time(chunk[-1]['end'] - start)},Cap,,0,0,0,,{line}")
     return ASS_HEADER + "\n".join(events) + "\n"
@@ -103,7 +121,8 @@ def render(video):
     stem = Path(video).stem
     for n, c in enumerate(approved, 1):
         name = f"{stem}-{n:02}"
-        (out_dir / f"{name}.ass").write_text(captions(words, c["start"], c["end"], c["hook"]))
+        (out_dir / f"{name}.ass").write_text(
+            captions(words, c["start"], c["end"], c["hook"], CONFIG["disclosure"], CONFIG["disclosure_seconds"]))
         # shortcut: centre crop to 9:16, fine for talking heads; add face tracking if speakers sit off-centre
         vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},subtitles={name}.ass"
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(c["start"]), "-to", str(c["end"]),

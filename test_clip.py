@@ -14,6 +14,13 @@ assert events[1] == "Dialogue: 0,0:00:00.00,0:00:01.40,Cap,,0,0,0,,ONE (TWO) THR
 assert events[2] == "Dialogue: 0,0:00:01.50,0:00:01.90,Cap,,0,0,0,,FOUR", events[2]
 assert len(events) == 3  # words outside the clip are dropped
 
+# Disclosure label: whole clip by default, or only its first N seconds
+disc = [l for l in captions(words, 10.0, 20.0, "", "Ad").splitlines() if ",Disc," in l]
+assert disc == ["Dialogue: 2,0:00:00.00,0:00:10.00,Disc,,0,0,0,,Ad"], disc
+disc = [l for l in captions(words, 10.0, 20.0, "", "Paid partnership", 3).splitlines() if ",Disc," in l]
+assert disc == ["Dialogue: 2,0:00:00.00,0:00:03.00,Disc,,0,0,0,,Paid partnership"], disc
+assert ",Disc," not in captions(words, 10.0, 20.0, "Hook")  # off unless asked for
+
 reply = 'Here you go:\n[{"start": 5, "end": 40.5, "hook": "Big claim", "why": "x"}]\nDone.'
 clips = parse_clips(reply, duration=120)
 assert clips == [{"start": 5.0, "end": 40.5, "hook": "Big claim", "why": "x", "approved": False}], clips
